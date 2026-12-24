@@ -101,6 +101,8 @@ export default defineConfig({
 
 ---
 
+> 動画や画像を扱うアプリでは、R2 用の `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` も同じ画面で Secret として登録する（`cloudflare_r2_media.md`）。
+
 ## 5. `NEXT_PUBLIC_*` の登録（利用者の画面操作）
 
 1. 対象の Worker → **Settings** → **Build** → **Build variables and secrets**

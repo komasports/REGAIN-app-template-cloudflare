@@ -143,6 +143,8 @@ push されると **Deployments** タブの **View build history** にビルド�
 
 ---
 
+> アプリで動画や画像を扱う場合は、公開前に `cloudflare_r2_media.md` の画面操作（R2 の契約・バケット・CORS・キー・Secret）も行う。
+
 ## 3. 確認用 URL（Preview）を使う場合
 
 既定では、`main` 以外のブランチに push すると **Worker Preview** が作られ、Pull Request に URL がコメントされる（Vercel の Preview Deployment と同じ使い方）。

@@ -119,6 +119,7 @@
   - ブラウザに渡してよい値だけを `NEXT_PUBLIC_*` にする（画面では Settings → Build → Build variables and secrets に入れてもらう）
 - Neon の接続文字列（DATABASE_URL 等）、Neon Auth のキー、その他 APIキーや秘密情報はソースコードや `cloudflare.config.ts` に埋め込まないでください。
 - Cloudflare 独自のストレージ（D1 / KV / R2）は、要件定義書で明示されない限り使わず、データベースは Neon を使ってください。
+  - 例外: 要件定義書に **動画や画像を扱う** と書かれたアプリでは、ファイル本体だけを R2 に置き、ファイルの情報（誰の・いつ・種類・サイズ・保存先）は Neon に置く。手順は `reference/official-docs/cloudflare_r2_media.md` に従う
 - **パスワードの保存・ハッシュ化・セッション管理は Neon Auth に委譲してください。自前のパスワードテーブルや自前のハッシュ実装は作らないでください。**
 
 ---
