@@ -104,6 +104,9 @@
 - vinext（Cloudflare 公式の、Next.js を Workers 上で動かすための実行基盤。OpenNext ではなく vinext を使う）
 - Cloudflare CLI `cf`（Wrangler は使わない。`wrangler.toml` / `wrangler.jsonc` は作らず、設定は `cloudflare.config.ts` に書く）
 - Workers Builds（GitHub リポジトリと連携し、push ごとに自動デプロイ）
+- **利用者は端末コマンドを打たない前提。** デプロイ・環境変数の登録は Cloudflare と GitHub の画面操作だけで完結させる。設定ファイル（`cloudflare.config.ts` 等）の用意は Claude Code が行い、利用者に案内する画面操作は `reference/official-docs/cloudflare_deploy.md` の手順に沿って日本語で示す
+- Worker 名はリポジトリ名を既定とし、`cloudflare.config.ts` の `name` と利用者が画面で作る Worker 名を一致させる
+- `package.json` の `packageManager` を正確なバージョンで固定する（Workers Builds がこの値でビルドするため）
 
 ### Auth
 - Neon Auth（Managed Better Auth）
@@ -111,9 +114,9 @@
 ### Notes
 - **`.env.local` や `.dev.vars` は使用しません。**
 - **環境変数・シークレットは Cloudflare 上（Worker の Variables and Secrets）でのみ管理してください。**
-  - 秘密情報（接続文字列・Cookie シークレット・API キー等）は Secret として登録し、`cloudflare.config.ts` では `bindings.secret()` で宣言する
+  - 秘密情報（接続文字列・Cookie シークレット・API キー等）は Secret として登録し、`cloudflare.config.ts` では `bindings.secret()` で宣言する。利用者に登録してもらう Secret の名前一覧と値の取り方を、日本語で必ず伝える
   - 秘密でない設定値は `bindings.text()` で宣言する（ダッシュボードだけで追加した平文の変数はデプロイ時に消えるため、必ず宣言する）
-  - ブラウザに渡してよい値だけを `NEXT_PUBLIC_*` にする
+  - ブラウザに渡してよい値だけを `NEXT_PUBLIC_*` にする（画面では Settings → Build → Build variables and secrets に入れてもらう）
 - Neon の接続文字列（DATABASE_URL 等）、Neon Auth のキー、その他 APIキーや秘密情報はソースコードや `cloudflare.config.ts` に埋め込まないでください。
 - Cloudflare 独自のストレージ（D1 / KV / R2）は、要件定義書で明示されない限り使わず、データベースは Neon を使ってください。
 - **パスワードの保存・ハッシュ化・セッション管理は Neon Auth に委譲してください。自前のパスワードテーブルや自前のハッシュ実装は作らないでください。**

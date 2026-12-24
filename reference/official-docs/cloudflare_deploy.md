@@ -1,181 +1,198 @@
-# Cloudflare Workers へのデプロイ（Next.js + vinext）
+# Cloudflare Workers へのデプロイ（Next.js + vinext）— 画面操作だけで公開する
 
 > **出典:**
-> - https://github.com/cloudflare/vinext/blob/main/README.md
-> - https://github.com/cloudflare/vinext/blob/main/docs/deploying/cloudflare.mdx （vinext.dev/docs/deploying/cloudflare の原稿）
-> - https://github.com/cloudflare/vinext/blob/main/.agents/skills/migrate-to-vinext/SKILL.md
-> - https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/
-> - https://developers.cloudflare.com/workers/ci-cd/builds/
-> - https://developers.cloudflare.com/cf/get-started/
+> - Cloudflare 公式ドキュメントの原稿（GitHub `cloudflare/cloudflare-docs` の `production` ブランチ、`src/content/docs/workers/` 以下）
+>   - `ci-cd/builds/index.mdx`（Workers Builds の概要・既存 Worker へのリポジトリ接続）
+>   - `ci-cd/builds/configuration.mdx`（ビルド設定・ビルド時変数と実行時変数の違い）
+>   - `ci-cd/builds/build-branches.mdx`（本番ブランチと Preview ビルド）
+>   - `ci-cd/builds/git-integration/github-integration.mdx`（GitHub アプリの認可とインストール）
+>   - `ci-cd/builds/automatic-prs.mdx`（自動設定 PR が作られる条件）
+>   - `ci-cd/builds/build-image.mdx`（ビルド環境の Node.js / pnpm バージョン）
+>   - `previews/get-started.mdx`、`previews/configuration.mdx`（Worker Previews）
+>   - `framework-guides/web-apps/nextjs.mdx`、`static-assets/migration-guides/vercel-to-workers/nextjs.mdx`
+>   - 公開ページ: https://developers.cloudflare.com/workers/ci-cd/builds/ ほか
+> - vinext 公式ドキュメント: https://github.com/cloudflare/vinext/blob/main/docs/deploying/cloudflare.mdx （vinext.dev/docs/deploying/cloudflare の原稿）
 >
-> **取得日:** 2026年12月23日（GitHub 上の vinext ドキュメントを取得。developers.cloudflare.com は取得日時点でセッションから到達できなかったため、リンクのみ記載）
+> **取得日:** 2026年12月24日
 >
-> **ステータス:** vinext は 1.0 で安定版。Cloudflare 公式の Next.js ガイドは、新規プロジェクトでは OpenNext ではなく vinext を推奨している。Cloudflare CLI `cf` は 1.0 で一般提供（GA）。いずれも変化が速い領域のため、実装前に上記出典を再確認すること。
-
-Next.js アプリを Cloudflare Workers 上で動かし、GitHub への push で自動デプロイされるようにする。
+> **ステータス:** Cloudflare 公式の Next.js ガイドは、新規プロジェクトでは OpenNext ではなく vinext を推奨している。vinext 本体は 1.0 を公開済みだが、Cloudflare 公式ガイドには「vinext is in beta」と記載がある（取得日時点）。Cloudflare CLI `cf` は 1.0 で一般提供。いずれも変化が速い領域のため、実装前に出典を再確認すること。
+>
+> **この資料の前提:** 利用者は端末（ターミナル）でコマンドを打たない。コードや設定ファイルの準備は Claude Code が行い、利用者は Cloudflare と GitHub の画面操作だけで公開まで進める。
 
 ---
 
 ## 0. 全体像
 
 ```
-GitHub リポジトリ
-    ↓ push
-Workers Builds（Cloudflare 側のビルド & デプロイ）
-    ↓ pnpm run deploy:vinext（ビルド → Build Output を cf でアップロード）
-Cloudflare Worker（アプリ本体 + 静的ファイル）
+GitHub リポジトリ（Claude Code が push）
+    ↓ push を検知
+Workers Builds（Cloudflare 側で自動ビルド & デプロイ）
+    ↓
+Cloudflare Worker（アプリ本体 + 静的ファイル）  ← 利用者は画面で Secret を登録
     ↓ HTTPS
 Neon（Postgres / Neon Auth）
 ```
 
+### Vercel との対応表（操作感はほぼ同じ）
+
+| Vercel でやっていたこと | Cloudflare での相当操作 |
+| ---- | ---- |
+| New Project → Import Git Repository | Worker を作る → **Settings → Builds → Connect** でリポジトリを接続 |
+| Environment Variables に秘密情報を入力 | **Settings → Variables and Secrets** に **Secret** として入力 |
+| Framework Preset / Build Command | **Settings → Build** の Build command（空）・Deploy command・Preview command |
+| `main` に push → 本番デプロイ | 同じ（Workers Builds が本番ブランチを監視） |
+| 他ブランチに push → Preview URL | 同じ（Worker Previews。PR にコメントで URL が付く） |
+| Deployments 画面でログ確認 | **Deployments → View build history** |
+| `xxx.vercel.app` | `xxx.<アカウント名>.workers.dev` |
+
+### 用語
+
 | 用語 | 意味 |
 | ---- | ---- |
-| Workers | Cloudflare のサーバーレス実行環境。Next.js のサーバー側コードはここで動く。 |
-| vinext | Next.js の API を Vite 上で再実装した Cloudflare 公式の実行基盤。App Router / Pages Router / Server Components / Server Actions / middleware / ISR に対応。 |
-| `cf` | Cloudflare CLI。Wrangler の後継にあたる推奨 CLI。`cloudflare.config.ts` を読む。 |
-| `cloudflare.config.ts` | Worker 名・互換日付・バインディング（環境変数・シークレット・ストレージ等）を TypeScript で書く設定ファイル。`wrangler.toml` の代わり。 |
-| Workers Builds | GitHub リポジトリと接続し、push ごとにビルドとデプロイを行う Cloudflare の機能。Vercel の Git 連携に相当。 |
-| Worker Preview | 本番以外のブランチ向けの確認用 URL。Vercel の Preview Deployment に相当。 |
-
-### Vercel との違い（移行時の注意）
-
-- Vercel 固有の機能（`@vercel/og`、Vercel Analytics、Vercel KV / Blob / Postgres）は動かない。
-- 環境変数は **Worker の設定として宣言する** 必要がある。ダッシュボードに入れるだけでは、デプロイ時に平文変数が消える（詳細は `cloudflare_env_vars.md`）。
-- `wrangler.toml` / `wrangler.jsonc` は作らない。`cf` と `cloudflare.config.ts` に統一する。1 プロジェクトに CLI は 1 つ。
-- ネイティブ Node モジュール（`sharp` など）は Workers では読み込めない。
+| Worker | Cloudflare 上のアプリ 1 つ分の単位。Vercel の「プロジェクト」に相当。 |
+| Workers Builds | GitHub と接続して push ごとにビルド・デプロイする機能。Vercel の Git 連携に相当。 |
+| vinext | Next.js を Workers 上で動かす Cloudflare 公式の仕組み。Claude Code が設定する。 |
+| `cf` | Cloudflare の新しい CLI。ビルド時に Cloudflare 側で自動で使われる。利用者が打つ必要はない。 |
+| `cloudflare.config.ts` | Worker 名や環境変数の宣言を書く設定ファイル。Claude Code がリポジトリに入れる。 |
+| Secret | 秘密情報用の環境変数。画面で登録し、値は後から見られない。 |
+| Preview | 本番以外のブランチ用の確認 URL。Vercel の Preview Deployment に相当。 |
 
 ---
 
-## 1. プロジェクトのセットアップ
+## 1. 事前準備（Claude Code がリポジトリ側で行うこと）
 
-### 新規プロジェクトの場合
+利用者が画面操作に入る前に、Claude Code は以下をコミット・push しておく。
 
-```bash
-pnpm create vinext-app@latest my-app
-```
-
-TypeScript + App Router + Tailwind CSS の構成で生成され、既定で Cloudflare Workers 向けに設定済みになる（`vite.config.ts` と `cloudflare.config.ts` が作られる）。
-
-### 既存の Next.js プロジェクトを移行する場合
-
-```bash
-npx vinext init --platform=cloudflare \
-  --cdn-cache=none --data-cache=none --image-optimization=none --no-prerender
-```
-
-`vinext init` が行うこと：
-
-1. `vinext check` で互換性の問題を確認する
-2. vinext と Vite、`@cloudflare/vite-plugin`、`cf` をインストールする
-3. CommonJS の設定ファイル（`postcss.config.js` 等）を `.cjs` に改名する
-4. `package.json` に `"type": "module"` を追加する
-5. `dev:vinext` / `build:vinext` / `deploy:vinext` 等のスクリプトを追加する
-6. `vite.config.ts` と `cloudflare.config.ts` を生成する
-
-移行は非破壊的で、`next.config` や `tsconfig.json`、ソースコードは変更しない。既存の `next dev` もそのまま動く。
-
-> **AI エージェントや CI から実行する場合の注意:** 対話プロンプトが出せないため、`--cdn-cache` / `--data-cache` / `--image-optimization` の 3 つを必ず指定する。指定がないとエラーで止まる。キャッシュや画像最適化をどうするかは、勝手に決めず利用者に確認すること。シンプルな業務アプリであれば上記のように `none` から始めるのが無難。
-
-### 生成後に確認すること
-
-- `tsconfig.json` の `include` に `.cloudflare/types` を追加する（バインディングの型が自動生成される場所）
-- `cloudflare.config.ts` の `defineConfig` 直下（`worker` の外）に `accountId` を設定する。アカウント ID はダッシュボードの URL `dash.cloudflare.com/<account-id>` で確認できる。CI では環境変数 `CLOUDFLARE_ACCOUNT_ID` でも可
-- `.gitignore` に `dist/`、`.cloudflare/`、`.vinext/`、`.dev.vars*` が入っていることを確認する（ビルド成果物と生成された型はコミットしない）
+1. **vinext の導入**: 新規なら `pnpm create vinext-app@latest`、既存 Next.js なら
+   `npx vinext init --platform=cloudflare --name <Worker 名> --cdn-cache=none --data-cache=none --image-optimization=none --no-prerender`
+   （AI や CI は対話できないため、キャッシュと画像最適化のフラグを必ず指定する。ISR や画像最適化が要件にある場合だけ `response-store` / `cloudflare-images` に変える）
+2. **`cloudflare.config.ts`** を確認・修正する
+   - `worker.name` を **利用者が画面で作る Worker 名と同じ** にする（既定はリポジトリ名）。違うとビルドが失敗する
+   - 秘密情報は `bindings.secret()`、秘密でない設定値は `bindings.text("値")` で宣言する（`cloudflare_env_vars.md` 参照）
+   - `accountId` は書かなくてよい（Workers Builds が自分のアカウントでビルドするため）。もし「アカウントを選べない」系のエラーが出たら、利用者にダッシュボードの **Workers & Pages → Account details** にある Account ID を教えてもらい、`defineConfig` 直下に追記する。Account ID は秘密情報ではない
+   - `vinext init` が生成した `assets.runWorkerFirst` の除外パターン（`"!/_next/static/*"` 等）は消さない
+3. **`package.json`** に `packageManager` を正確なバージョンで固定する（例: `"packageManager": "pnpm@9.10.0"`）。Workers Builds はこの値でパッケージマネージャーのバージョンを決める。`deploy:vinext` スクリプトがあることを確認する
+4. **`tsconfig.json`** の `include` に `.cloudflare/types` を追加する。ESLint を使う場合は `.cloudflare/**`、`.vinext/**`、`dist/**` を無視対象に入れる
+5. **`.gitignore`** に `dist/`、`.cloudflare/`、`.vinext/`、`.dev.vars*` があることを確認する
+6. `wrangler.toml` / `wrangler.jsonc` は **作らない**（`cf` と `cloudflare.config.ts` に統一。Wrangler が混ざるとビルドが止まる）
+7. 利用者に渡す情報を日本語でまとめる: **Worker 名**、**登録してもらう Secret の名前と値の取り方**（Neon Console のどこで取れるか）、**Build variables に入れる `NEXT_PUBLIC_*` の名前と値**
 
 ---
 
-## 2. 認証（手元の PC からデプロイする場合）
+## 2. 画面操作手順（利用者が行うこと）
 
-```bash
-npx cf auth login
-```
+> 画面の文言は英語表記のまま記載している。Cloudflare の画面は更新されることがあるため、ボタン名が多少違う場合は近いものを選ぶ。
 
-ブラウザが開き、Cloudflare アカウントで承認する。`cf` は Wrangler のログイン情報を引き継がないので、別途ログインが必要。
+### Step 1. Cloudflare アカウントを作る
 
-CI や自動実行ではブラウザが使えないため、環境変数 `CLOUDFLARE_API_TOKEN` を使う。トークンは https://dash.cloudflare.com/profile/api-tokens で **「Edit Cloudflare Workers」テンプレート** から作ると、デプロイに必要な権限が揃う。
+https://dash.cloudflare.com/sign-up でアカウントを作成する（無料プランで可）。
 
----
+### Step 2. 先に空の Worker を作る
 
-## 3. デプロイ
+Secret は Worker が存在しないと登録できず、Secret がないままだと初回デプロイが失敗する。そのため **先に Worker だけ作っておく**。
 
-### 手元の PC から
+1. ダッシュボード左メニュー **Workers & Pages** → **Create application**（または **Create**）
+2. **Start with Hello World!** のようなテンプレート（最小の Worker）を選ぶ
+3. **Name** に Claude Code から伝えられた **Worker 名**（通常はリポジトリ名）を入力する。この名前は後から変えない
+4. **Deploy** を押す。`https://<Worker 名>.<アカウント名>.workers.dev` という URL ができる（この時点では「Hello World」が表示される）
 
-```bash
-npx @vinext/cloudflare deploy
-```
+### Step 3. Secret（秘密情報）を登録する
 
-セットアップの検証 → ビルド → Build Output を `cf` でアップロード、までを 1 コマンドで行う。Worker 名などは `cloudflare.config.ts` から読まれる。
+1. 作った Worker を開き **Settings** → **Variables and Secrets**
+2. **Add** を押し、**Type** を **Secret** にする
+3. **Variable name** に Claude Code から伝えられた名前（例: `DATABASE_URL`）、**Value** に値を貼り付ける
+4. 複数ある場合は **Add variable** で続けて追加する
+5. **Deploy**（または Save）を押す
 
-### GitHub と連携して自動デプロイする（Workers Builds）
+> 秘密でない設定値（`bindings.text()` で宣言したもの）は `cloudflare.config.ts` に値が書かれているので、画面での登録は不要。
+> 名前は `cloudflare.config.ts` の宣言と **1 文字も違わないように** する。
 
-本テンプレートで想定する運用。Vercel の「Import Git Repository」に相当する。
+### Step 4. GitHub リポジトリを接続する
 
-1. Cloudflare ダッシュボード → **Workers & Pages** → **Create** → **Import a repository** で GitHub を接続し、リポジトリを選ぶ
-2. **ビルド設定** を次のように変更する（Worker 作成後は **Settings → Build** から変更できる）
+1. 同じ Worker の **Settings** → **Builds** → **Connect**
+2. **GitHub** を選ぶ。初回は GitHub の画面に移るので、**Cloudflare Workers & Pages** アプリを自分のアカウント（または組織）にインストールし、対象リポジトリへのアクセスを許可する（**Only select repositories** で対象だけ選ぶのが安全）
+3. リポジトリを選ぶ
+4. **ビルド設定** を次のように入力する
 
-| 項目 | 設定値 |
+| 項目 | 入力値 |
 | ---- | ------ |
-| Build command | **空欄**（既定値が入っていたら消す） |
+| Production branch（Branch control） | `main` |
+| Build command | **空欄**（何か入っていたら消す） |
 | Deploy command | `pnpm run deploy:vinext`（`create-vinext-app` で作った場合は `pnpm run deploy`） |
-| Preview command（本番以外のブランチ） | `pnpm exec vinext-cloudflare previews deploy` |
+| Preview command | `pnpm exec vinext-cloudflare previews deploy` |
+| Root directory | 空欄（アプリがリポジトリ直下にある場合） |
+| Build variables and secrets | `NEXT_PUBLIC_*` で始まる値をここに入れる（Claude Code から伝えられたもの）。ビルド時に埋め込まれる値で、Step 3 の Secret とは別物 |
 
-npm / yarn を使う場合は同等のコマンドに読み替える。
+npm を使うプロジェクトなら `npm run deploy:vinext` / `npx vinext-cloudflare previews deploy` に読み替える。
 
-理由：Workers Builds の既定のコマンド（`npx wrangler deploy` / `npx wrangler preview`）は Wrangler の設定ファイルを読むため、`cloudflare.config.ts` のプロジェクトはデプロイできない。また、Deploy command も Preview command も内部でビルドを行うため、Build command は空にしておく。
+理由: Workers Builds の既定コマンド（`npx wrangler deploy`）は Wrangler の設定ファイルを探すため、`cloudflare.config.ts` のプロジェクトでは失敗する。また Deploy / Preview command は内部でビルドも行うので、Build command は空にする。
 
-3. **Worker 名を揃える**：ダッシュボードで接続した Worker の名前と、`cloudflare.config.ts` の `name` を同じにする。Deploy command は設定ファイルに書かれた名前の Worker にデプロイするため、違っていると別の Worker に出てしまう。
-4. **本番ブランチ**（通常 `main`）への push で本番デプロイ、それ以外のブランチへの push で Worker Preview が作られ、Pull Request に Preview URL がコメントされる。
+5. **Save**（または **Save and Deploy**）を押す
 
-> **初回デプロイの注意:** `bindings.secret()` で宣言したシークレットに値が入っていないとデプロイは失敗する。一方で Worker が存在しないとシークレットは登録できない。初回だけは手元で次のように値ファイルを渡してデプロイする（`cloudflare_env_vars.md` 参照）。
->
-> ```bash
-> pnpm run build:vinext
-> npx cf deploy --prebuilt --mode production --secrets-file <JSON または .env 形式のファイル>
-> ```
->
-> 値ファイルは作業後に必ず削除し、コミットしないこと。
+### Step 5. 最初のデプロイを起こす
 
----
+接続しただけではビルドは始まらない。Claude Code に「Cloudflare を接続したので、何か 1 つコミットを `main` に push して」と頼む（README の 1 行追記などで良い）。
 
-## 4. Worker 上での環境変数・バインディングの読み方
+push されると **Deployments** タブの **View build history** にビルドが表示される。数分で **Success** になれば完了。
 
-サーバー側コード（Server Component / Route Handler / Server Action）では `cloudflare:workers` の `env` から読む。
+### Step 6. 動作確認
 
-```ts
-import { env } from "cloudflare:workers";
-
-export async function GET() {
-  // cloudflare.config.ts で宣言した値だけが見える
-  const url = env.NEON_AUTH_BASE_URL;
-  // ...
-}
-```
-
-`vinext init` が生成する設定（Node.js 互換 + 互換日付 2025-04-01 以降）では、文字列の環境変数は `process.env.NEON_AUTH_BASE_URL` でも読める。Neon の SDK など `process.env` を前提にしたコードはそのまま動く。
-
-> 本テンプレートではデータベースと認証は Neon を使うため、D1 / KV / R2 などの Cloudflare ストレージのバインディングは要件で求められない限り追加しない。
+1. Worker の **Overview** に表示される `https://<Worker 名>.<アカウント名>.workers.dev` を開く
+2. Hello World ではなくアプリが表示されることを確認する
+3. ログイン等が動かない場合は、Neon Auth 側の許可ドメインに上記 URL を登録する（`neon_auth_email.md` 参照）
 
 ---
 
-## 5. ローカル開発（参考）
+## 3. 確認用 URL（Preview）を使う場合
 
-本テンプレートではローカルでの動作確認は行わない方針だが、スクリプトの意味は把握しておく。
+既定では、`main` 以外のブランチに push すると **Worker Preview** が作られ、Pull Request に URL がコメントされる（Vercel の Preview Deployment と同じ使い方）。
 
-```bash
-pnpm run dev:vinext     # vinext の開発サーバー（Workers 実行環境 workerd 上で動く）
-pnpm run build:vinext   # 本番ビルド（dist/ に出力）
-pnpm run deploy:vinext  # ビルド + デプロイ
-```
+ただし **Preview は本番の Secret を引き継がない**。Preview でもログインや DB 接続を動かすには、Secret を Preview 用にも登録する。
+
+1. Worker の **Settings** → **Variables and Secrets** にある **Production / Previews Base** の切り替えで **Previews Base** を選ぶ
+2. **Import from production** のような取り込み機能で名前を取り込み、Secret の値は手で再入力する
+3. **Deploy**（または Save）
+
+Preview を当面使わない場合は、**Settings → Build → Branch control** の **Enable Preview Builds** のチェックを外せば、`main` 以外の push ではビルドされない。
+
+> Preview 用に別のデータベースを使いたい場合は、Neon のブランチ機能で本番と別のデータベースを用意し、`cloudflare.config.ts` の `isPreview` で接続先を分ける（Claude Code の作業）。
 
 ---
 
-## 6. よくあるつまずき
+## 4. Vercel との違い（移行時の注意）
+
+- Vercel 固有の機能（`@vercel/og`、Vercel Analytics、Vercel KV / Blob / Postgres）は動かない
+- `vercel.json` は読まれない。リダイレクトやヘッダー設定は `next.config` に移す
+- 環境変数は **Worker の設定として宣言する** 必要がある。画面で追加した **平文の** 変数は宣言がないとデプロイ時に消える（Secret は消えない）。詳細は `cloudflare_env_vars.md`
+- ビルド時の変数（`NEXT_PUBLIC_*`）と実行時の変数（Secret 等）は **別の画面** に入れる
+- `wrangler.toml` / `wrangler.jsonc` は作らない。`cf` と `cloudflare.config.ts` に統一する
+- ネイティブ Node モジュール（`sharp` など）は Workers では読み込めない
+- 空の Worker を作ってからリポジトリを接続する手順は、公式ドキュメントの「既存 Worker にリポジトリを接続する」手順と「Secret を画面で登録する」手順を組み合わせたもの。Hello World の Worker を vinext のデプロイで上書きする流れ自体は、本資料の作成時点では実機で確認していない
+
+---
+
+## 5. よくあるつまずき
 
 | 症状 | 原因と対処 |
 | ---- | ---------- |
-| Workers Builds でデプロイが失敗する（wrangler の設定が見つからない） | 既定の Deploy command のまま。`pnpm run deploy:vinext` に変更し、Build command を空にする |
-| デプロイ後に環境変数が消えた | ダッシュボードで追加した平文変数は宣言がないと消える。`cloudflare.config.ts` で `bindings.text()` として宣言するか、Secret として登録する |
-| 初回デプロイでシークレット未設定エラー | 上記「初回デプロイの注意」の手順で `--secrets-file` を使う |
-| `sharp` 等のビルドエラー | Workers ではネイティブモジュールが使えない。Workers で実行されないコードパスなら `vite.config.ts` の `resolve.alias` で差し替える |
-| `/_next/static` の JS/CSS が 404 | `cloudflare.config.ts` の `assets.runWorkerFirst` から `"!/_next/static/*"` の除外を消してしまった。init が生成した設定に戻す |
-| Preview URL が PR にコメントされない | `cf` が 1.0.0-beta.18 以降か確認する |
+| ビルドが失敗し、ログに `wrangler` や「設定ファイルが見つからない」と出る | Deploy command が既定のまま。`pnpm run deploy:vinext` に変更し、Build command を空にする |
+| ビルドが失敗し、Worker 名の不一致と出る | 画面の Worker 名と `cloudflare.config.ts` の `name` が違う。Claude Code に設定ファイル側を直してもらう（画面側の名前は変えない） |
+| 初回デプロイで Secret 未設定エラー | Step 3 を先に行う。名前の綴りが宣言と一致しているか確認する |
+| Workers Builds から「設定 PR」が自動で作られた | 既定の `npx wrangler deploy` のまま接続した場合に起きる。PR はマージせずに閉じ、Deploy command を直す |
+| デプロイ後に平文の環境変数が消えた | 宣言のない平文変数は消える。Claude Code に `bindings.text()` で宣言してもらうか、Secret として登録し直す |
+| Preview URL でログインできない | Preview は本番の Secret を引き継がない。「3. 確認用 URL」の手順で Previews Base に登録する |
+| `/_next/static` の JS/CSS が 404 | `cloudflare.config.ts` の `assets.runWorkerFirst` の除外パターンが消えている。Claude Code に init 生成時の設定へ戻してもらう |
+| ビルドで Node.js や pnpm のバージョン違いのエラー | `package.json` の `packageManager` を正確なバージョンで固定する。Node.js は **Settings → Build → Build variables and secrets** に `NODE_VERSION`（例: `22`）を追加して指定できる |
+| Preview URL が PR にコメントされない | ビルドログで `cf` のバージョンを確認する（1.0.0-beta.18 以降が必要） |
+
+---
+
+## 6. 参考: 端末が使える人向け
+
+端末が使える場合は、以下でも同じことができる。本テンプレートの利用者には不要。
+
+```bash
+npx cf auth login                     # ブラウザで Cloudflare にログイン
+npx @vinext/cloudflare deploy         # ビルド + デプロイ
+npx @vinext/cloudflare deploy --dry-run   # アップロードせずに検証だけ
+```
