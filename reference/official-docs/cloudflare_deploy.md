@@ -170,6 +170,7 @@ Preview を当面使わない場合は、**Settings → Build → Branch control
 - `wrangler.toml` / `wrangler.jsonc` は作らない。`cf` と `cloudflare.config.ts` に統一する
 - ネイティブ Node モジュール（`sharp` など）は Workers では読み込めない
 - 空の Worker を作ってからリポジトリを接続する手順は、公式ドキュメントの「既存 Worker にリポジトリを接続する」手順と「Secret を画面で登録する」手順を組み合わせたもの。Hello World の Worker を vinext のデプロイで上書きする流れ自体は、本資料の作成時点では実機で確認していない
+- Workers Builds のデプロイに使う認証情報（API トークン）は、Cloudflare が既定で自動作成する（公式）。vinext 公式も Workers Builds での公開手順を案内しているが、`cf` がこのトークンを追加設定なしで受け取れることは資料に明記がなく、実機で未確認。認証エラーになった場合はビルドログを Claude Code に見せる
 
 ---
 
