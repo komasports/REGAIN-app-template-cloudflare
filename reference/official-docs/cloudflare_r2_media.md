@@ -130,7 +130,7 @@ Neon にも「Neon Object Storage」というファイル置き場がある。�
 
 ### Step 5. Worker に Secret として登録する
 
-Worker の **Settings** → **Variables and Secrets** → **Add** → Type: **Secret** で、以下を登録して **Deploy**（手順の詳細は `cloudflare_env_vars.md`）。
+Worker の **Settings** → **Runtime variables and secrets** → **+ Add variable** で、**Secret にチェックを入れて** 以下を登録し、**Add variable and deploy** を押す（手順の詳細は `cloudflare_env_vars.md`）。
 
 | 名前（Claude Code が宣言した名前に合わせる） | 値 |
 | ---- | ---- |
@@ -253,7 +253,7 @@ ALTER TABLE media ENABLE ROW LEVEL SECURITY;
 
 ## 5. Preview でも使う
 
-- Preview（`main` 以外のブランチ）は本番の Secret を引き継がない。`R2_ACCESS_KEY_ID` と `R2_SECRET_ACCESS_KEY` を **Settings → Variables and Secrets → Previews Base** にも登録する（`cloudflare_env_vars.md` 7 章）
+- Preview（`main` 以外のブランチ）は本番の Secret を引き継がない。`R2_ACCESS_KEY_ID` と `R2_SECRET_ACCESS_KEY` を **Settings → Runtime variables and secrets → Previews Base** にも登録する（`cloudflare_env_vars.md` 7 章）
 - Preview の URL は `https://<Preview 名>-<Worker 名>.<アカウント名>.workers.dev` の形。CORS の `AllowedOrigins` に追加する必要がある
   - Origin のパターンには `*` を 1 つだけ使え、`*` は `.` をまたげる（公式）。`https://*-<Worker 名>.<アカウント名>.workers.dev` のようにラベルの途中に `*` を置く書き方が通るかは **未確認**。通らない場合は、確認したいブランチの Preview URL をそのまま 1 行追加する
 - Preview と本番で **同じバケット** を使うと、確認用の投稿が本番のバケットに混ざる。分けたい場合は Preview 用バケットをもう 1 つ作り、`cloudflare.config.ts` の `isPreview` で `R2_BUCKET_NAME` を切り替え、Preview 用トークンのバケット範囲にも加える（Claude Code の作業）

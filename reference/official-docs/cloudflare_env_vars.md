@@ -21,7 +21,7 @@ Vercel ではダッシュボードに環境変数を入れれば、次のデプ�
 
 | | Vercel | Cloudflare Workers |
 | -- | -- | -- |
-| 秘密情報（接続文字列・キー） | Environment Variables | **Settings → Variables and Secrets** に **Secret** として登録。デプロイをまたいで残る |
+| 秘密情報（接続文字列・キー） | Environment Variables | **Settings → Runtime variables and secrets** に **Secret** として登録。デプロイをまたいで残る |
 | 秘密でないサーバー用の設定値 | Environment Variables | `cloudflare.config.ts` に `bindings.text("値")` で書く（Claude Code）。画面だけで追加した平文変数は次のデプロイで消える |
 | ブラウザに埋め込む値（`NEXT_PUBLIC_*`） | Environment Variables | **Settings → Build → Build variables and secrets**（ビルド時にだけ使われる） |
 | 変更の反映 | 再デプロイで反映 | Secret は保存時に新バージョンが作られる。`NEXT_PUBLIC_*` と `bindings.text()` は次のデプロイ（`main` への push）で反映 |
@@ -34,7 +34,7 @@ Vercel ではダッシュボードに環境変数を入れれば、次のデプ�
 
 | 値の種類 | 例 | 宣言（Claude Code） | 値の置き場所（利用者） |
 | ---- | -- | -------- | ------------ |
-| 秘密情報 | `DATABASE_URL`、`NEON_AUTH_COOKIE_SECRET`、API キー | `bindings.secret()` | **Settings → Variables and Secrets** → Type: **Secret** |
+| 秘密情報 | `DATABASE_URL`、`NEON_AUTH_COOKIE_SECRET`、API キー | `bindings.secret()` | **Settings → Runtime variables and secrets**（**Secret** にチェック） |
 | 秘密でないサーバー用設定値 | `NEON_AUTH_BASE_URL`、`APP_BASE_URL` | `bindings.text("値")` | 設定ファイルに値ごと書くので画面登録は不要 |
 | ブラウザに渡してよい値 | `NEXT_PUBLIC_APP_NAME` | 宣言不要 | **Settings → Build → Build variables and secrets** |
 
@@ -81,10 +81,10 @@ export default defineConfig({
 ### 登録する
 
 1. Cloudflare ダッシュボード → **Workers & Pages** → 対象の Worker
-2. **Settings** → **Variables and Secrets** → **Add**
-3. **Type** を **Secret** にし、**Variable name** に Claude Code から伝えられた名前、**Value** に値を貼り付ける
-4. 複数ある場合は **Add variable** で続けて追加する
-5. **Deploy**（または Save）を押す。値は以後、画面でも見られなくなる（それが正常）
+2. **Settings** → **Runtime variables and secrets** → **+ Add variable**
+3. **Key** に Claude Code から伝えられた名前を入力し、**Value の右の「Secret」に必ずチェックを入れて** から、**Value** に値を貼り付ける
+4. 複数ある場合は **+ Add** で続けて追加する
+5. **Add variable and deploy** を押す。値は以後、画面でも見られなくなり「Value encrypted」と出る（それが正常）
 
 ### 値を変える
 
@@ -132,7 +132,7 @@ const databaseUrl = env.DATABASE_URL;
 
 ## 7. 本番と確認用（Preview）で値を分ける
 
-- **Preview は本番の Secret や変数を引き継がない。** Preview でも DB 接続やログインを動かすには、**Settings → Variables and Secrets** の **Previews Base** 側にも Secret を登録する（本番から名前を取り込み、値は再入力）。登録後に作られる Preview から反映される
+- **Preview は本番の Secret や変数を引き継がない。** Preview でも DB 接続やログインを動かすには、**Settings → Runtime variables and secrets** の **Previews Base** 側にも Secret を登録する（本番から名前を取り込み、値は再入力）。登録後に作られる Preview から反映される
 - Preview を使わないなら、**Settings → Build → Branch control** の **Enable Preview Builds** を外す
 - Preview 用に別のデータベースを使いたい場合は、Neon のブランチ機能で本番と別のデータベースを用意し、`cloudflare.config.ts` の関数が受け取る `isPreview` で接続先を分ける（Claude Code の作業）。Neon のブランチについては `neon_tables.md` を参照
 
