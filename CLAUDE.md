@@ -15,7 +15,7 @@
 - 不明点がある場合は、勝手な拡張をせず、現在ある資料から最も妥当な解釈で最小実装を行ってください。
 - 複雑にしすぎず、まずはシンプルに動くものを作ってください。
 - 日本語ユーザー向けプロジェクトとして扱ってください。
-- Neon（Postgres / Neon Auth）や Vercel が関連する実装をする場合は、極力公式ドキュメントを参照してください。(reference以下に使用するであろうドキュメントは配置しています)
+- Neon（Postgres / Neon Auth）や Cloudflare（Workers / vinext）が関連する実装をする場合は、極力公式ドキュメントを参照してください。(reference以下に使用するであろうドキュメントは配置しています)
 - ユーザーはあまり開発に詳しくない、専門用語を使った指示はしないようにしてください。
 
 ---
@@ -69,7 +69,7 @@
 ### コミット主体
 - コミットの author / committer は、必ずこのリポジトリの作成者（クリエイター本人）にする
 - `noreply@anthropic.com` や bot 名義、未許可の別アカウント名義でコミットしない
-- Vercel 連携を想定しているため、commit author の email は必ずクリエイター本人の GitHub アカウントに紐づくものを使用する
+- Cloudflare Workers Builds（GitHub 連携による自動デプロイ）を想定しているため、commit author の email は必ずクリエイター本人の GitHub アカウントに紐づくものを使用する
 - author 情報は固定値を書き込まず、セッション開始時に `.claude/settings.json` のフックが自動設定する。手動で書き換えない
 
 ### コミット前チェック
@@ -100,15 +100,26 @@
 - PostgreSQL
 
 ### Hosting / Deploy
-- Vercel
+- Cloudflare Workers
+- vinext（Cloudflare 公式の、Next.js を Workers 上で動かすための実行基盤。OpenNext ではなく vinext を使う）
+- Cloudflare CLI `cf`（Wrangler は使わない。`wrangler.toml` / `wrangler.jsonc` は作らず、設定は `cloudflare.config.ts` に書く）
+- Workers Builds（GitHub リポジトリと連携し、push ごとに自動デプロイ）
+- **利用者は端末コマンドを打たない前提。** デプロイ・環境変数の登録は Cloudflare と GitHub の画面操作だけで完結させる。設定ファイル（`cloudflare.config.ts` 等）の用意は Claude Code が行い、利用者に案内する画面操作は `reference/official-docs/cloudflare_deploy.md` の手順に沿って日本語で示す
+- Worker 名はリポジトリ名を既定とし、`cloudflare.config.ts` の `name` と利用者が画面で作る Worker 名を一致させる
+- `package.json` の `packageManager` を正確なバージョンで固定する（Workers Builds がこの値でビルドするため）
 
 ### Auth
 - Neon Auth（Managed Better Auth）
 
 ### Notes
-- **`.env.local` は使用しません。**
-- **環境変数は Vercel 上でのみ管理してください。**
-- Neon の接続文字列（DATABASE_URL 等）、Neon Auth のキー、その他 APIキーや秘密情報はソースコードに埋め込まないでください。
+- **`.env.local` や `.dev.vars` は使用しません。**
+- **環境変数・シークレットは Cloudflare 上（Worker の Variables and Secrets）でのみ管理してください。**
+  - 秘密情報（接続文字列・Cookie シークレット・API キー等）は Secret として登録し、`cloudflare.config.ts` では `bindings.secret()` で宣言する。利用者に登録してもらう Secret の名前一覧と値の取り方を、日本語で必ず伝える
+  - 秘密でない設定値は `bindings.text()` で宣言する（ダッシュボードだけで追加した平文の変数はデプロイ時に消えるため、必ず宣言する）
+  - ブラウザに渡してよい値だけを `NEXT_PUBLIC_*` にする（画面では Settings → Build → Build variables and secrets に入れてもらう）
+- Neon の接続文字列（DATABASE_URL 等）、Neon Auth のキー、その他 APIキーや秘密情報はソースコードや `cloudflare.config.ts` に埋め込まないでください。
+- Cloudflare 独自のストレージ（D1 / KV / R2）は、要件定義書で明示されない限り使わず、データベースは Neon を使ってください。
+  - 例外: 要件定義書に **動画や画像を扱う** と書かれたアプリでは、ファイル本体だけを R2 に置き、ファイルの情報（誰の・いつ・種類・サイズ・保存先）は Neon に置く。手順は `reference/official-docs/cloudflare_r2_media.md` に従う
 - **パスワードの保存・ハッシュ化・セッション管理は Neon Auth に委譲してください。自前のパスワードテーブルや自前のハッシュ実装は作らないでください。**
 
 ---

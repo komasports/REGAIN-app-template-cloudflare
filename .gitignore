@@ -21,8 +21,12 @@ out/
 build/
 dist/
 
-# === Vercel ===
-.vercel
+# === Cloudflare / vinext ===
+.cloudflare/
+.wrangler/
+.vinext/
+.dev.vars
+.dev.vars.*
 
 # === Supabase ===
 .supabase/
