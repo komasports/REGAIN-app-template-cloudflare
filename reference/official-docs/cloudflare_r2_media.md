@@ -101,7 +101,7 @@ Neon にも「Neon Object Storage」というファイル置き場がある。�
 1. 作ったバケットを開き **Settings** → **CORS Policy** → **Add CORS policy**
 2. **JSON** タブに、Claude Code から渡された内容を貼り付けて **Save**
 
-貼り付ける内容の例（`<Worker 名>` と `<アカウント名>` は Claude Code が実際の値に置き換えて渡す）:
+貼り付ける内容の例（`<Worker 名>` と `<アカウント名>` は Claude Code が実際の値に置き換えて渡す。`<アカウント名>` は Cloudflare の workers.dev 用の名前で、利用者に Worker の URL をそのまま教えてもらえば分かる）:
 
 ```json
 [
@@ -123,9 +123,11 @@ Neon にも「Neon Object Storage」というファイル置き場がある。�
 
 ### Step 4. R2 用の API トークン（アクセスキー）を作る
 
+> 鍵が表示される画面を開くので、オンライン会議で画面を共有している場合は、先に共有を止める。
+
 1. **R2** → **Overview** の **Account Details** にある **API Tokens** の **Manage**
 2. **Create Account API token** を選ぶ（アカウントに紐づき、担当者が変わっても無効にならない）
-3. **Permissions** は **Object Read & Write** を選び、**対象を Step 2 のバケットだけに絞る**
+3. **Permissions** は **Object Read & Write** を選び、**対象を Step 2 のバケットだけに絞る**。最初は **Apply to all buckets** が選ばれているので、**Specify bucket(s)** に変えてからバケットを選ぶ
 4. 作成すると **Access Key ID** と **Secret Access Key** が表示される。**Secret Access Key はこの画面を閉じると二度と見られない** ので、すぐに Step 5 で登録する
 
 ### Step 5. Worker に Secret として登録する
@@ -137,7 +139,7 @@ Worker の **Settings** → **Runtime variables and secrets** → **+ Add variab
 | `R2_ACCESS_KEY_ID` | Step 4 の Access Key ID |
 | `R2_SECRET_ACCESS_KEY` | Step 4 の Secret Access Key |
 
-> バケット名とアカウント ID は秘密情報ではないため、Claude Code が `cloudflare.config.ts` に `bindings.text()` で書く。アカウント ID は **R2 → Overview → Account Details** に表示されるので、Claude Code に伝える。
+> バケット名とアカウント ID は秘密情報ではないため、Claude Code が `cloudflare.config.ts` に `bindings.text()` で書く。アカウント ID は **R2 → Overview** の画面にある **Account Details** に表示される（Worker の画面ではない）ので、Claude Code に伝える。
 
 ### Step 6. Neon にテーブルを作る
 

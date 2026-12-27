@@ -103,6 +103,9 @@ Secret は Worker が存在しないと登録できず、Secret がないまま�
 3. **+ Create application** を押し、開いた一覧から **Start with Hello World!** を選ぶ
 4. **Worker name** に最初から入っている自動の名前を消し、Claude Code から伝えられた **Worker 名**（通常はリポジトリ名）を入力する。後ろの `.<アカウント名>.workers.dev` はそのまま。この名前は後から変えない
 5. **Protect with Cloudflare Access** はオフのまま、**Deploy** を押す。`https://<Worker 名>.<アカウント名>.workers.dev` という URL ができる（この時点では「Hello World」が表示される）
+6. できた URL をコピーしてメモしておく（動画・画像を扱うアプリでは R2 の設定で使う）
+
+> URL の `<アカウント名>` は、GitHub や Neon の名前ではなく、Cloudflare が自分のアカウントに付けた workers.dev 用の名前（サブドメイン）。自分で組み立てず、画面に出た URL をそのままコピーしてもらう。
 
 ### Step 3. Secret（秘密情報）を登録する
 
@@ -114,7 +117,7 @@ Secret は Worker が存在しないと登録できず、Secret がないまま�
 6. **Add variable and deploy** を押す
 7. 一覧の Type が **Secret**、Value が **Value encrypted** になっていれば成功。Type が違う場合は、ゴミ箱のボタンで消して入れ直す
 
-> **値を貼った画面は撮影しない・人に送らない。** 接続文字列にはパスワードが含まれる。写ってしまったら、Neon でパスワードを作り直し、Cloudflare の値も新しいものに入れ直す。
+> **値を貼った画面は撮影しない・人に送らない。** オンライン会議で画面を共有している場合は、鍵や接続文字列が出る画面を開く前に共有を止める。接続文字列にはパスワードが含まれる。写ってしまったら、Neon でパスワードを作り直し、Cloudflare の値も新しいものに入れ直す。
 
 > 秘密でない設定値（`bindings.text()` で宣言したもの）は `cloudflare.config.ts` に値が書かれているので、画面での登録は不要。
 > 名前は `cloudflare.config.ts` の宣言と **1 文字も違わないように** する。
@@ -145,9 +148,9 @@ npm を使うプロジェクトなら `npm run deploy:vinext` / `npx vinext-clou
 
 ### Step 5. 最初のデプロイを起こす
 
-接続しただけではビルドは始まらない。Claude Code に「Cloudflare を接続したので、何か 1 つコミットを `main` に push して」と頼む（README の 1 行追記などで良い）。
+接続しただけではビルドは始まらない。GitHub に何か変更が届くと、それを合図に公開が始まる。利用者には、**このアプリを作った Claude Code Web のチャット** に次のように送ってもらう：「Cloudflare を接続したので、何か 1 つコミットを `main` に直接 push して」（README の 1 行追記などで良い）。
 
-push されると **Deployments** タブの一覧にビルドが表示される。1 分ほどで **Ready** になれば完了。失敗したときは、その行の **Build** を押すとログが読めるので、Claude Code に見せる。
+push されると **Deployments** タブの一覧にビルドが表示される。1 分ほどで、一番上の新しい行が **Ready** になれば完了。Secret を登録したときの行（「Add secret」など）も Ready と表示されるが、これはアプリの公開ではない。失敗したときは、その行の **Build** を押すとログが読めるので、Claude Code に見せる。
 
 ### Step 6. 動作確認
 
