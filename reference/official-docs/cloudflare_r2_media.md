@@ -101,7 +101,7 @@ Neon にも「Neon Object Storage」というファイル置き場がある。�
 1. 作ったバケットを開き **Settings** → **CORS Policy** → **Add CORS policy**
 2. **JSON** タブに、Claude Code から渡された内容を貼り付けて **Save**
 
-貼り付ける内容の例（`<Worker 名>` と `<アカウント名>` は Claude Code が実際の値に置き換えて渡す）:
+貼り付ける内容の例（`<Worker 名>` と `<アカウント名>` は Claude Code が実際の値に置き換えて渡す。`<アカウント名>` は Cloudflare の workers.dev 用の名前で、利用者に Worker の URL をそのまま教えてもらえば分かる）:
 
 ```json
 [
@@ -123,9 +123,11 @@ Neon にも「Neon Object Storage」というファイル置き場がある。�
 
 ### Step 4. R2 用の API トークン（アクセスキー）を作る
 
+> 鍵が表示される画面を開くので、オンライン会議で画面を共有している場合は、先に共有を止める。
+
 1. **R2** → **Overview** の **Account Details** にある **API Tokens** の **Manage**
 2. **Create Account API token** を選ぶ（アカウントに紐づき、担当者が変わっても無効にならない）
-3. **Permissions** は **Object Read & Write** を選び、**対象を Step 2 のバケットだけに絞る**
+3. **Permissions** は **Object Read & Write** を選び、**対象を Step 2 のバケットだけに絞る**。最初は **Apply to all buckets** が選ばれているので、**Specify bucket(s)** に変えてからバケットを選ぶ
 4. 作成すると **Access Key ID** と **Secret Access Key** が表示される。**Secret Access Key はこの画面を閉じると二度と見られない** ので、すぐに Step 5 で登録する
 
 ### Step 5. Worker に Secret として登録する
@@ -137,7 +139,7 @@ Worker の **Settings** → **Runtime variables and secrets** → **+ Add variab
 | `R2_ACCESS_KEY_ID` | Step 4 の Access Key ID |
 | `R2_SECRET_ACCESS_KEY` | Step 4 の Secret Access Key |
 
-> バケット名とアカウント ID は秘密情報ではないため、Claude Code が `cloudflare.config.ts` に `bindings.text()` で書く。アカウント ID は **R2 → Overview → Account Details** に表示されるので、Claude Code に伝える。
+> バケット名とアカウント ID は秘密情報ではないため、Claude Code が `cloudflare.config.ts` に `bindings.text()` で書く。アカウント ID は **R2 → Overview** の画面にある **Account Details** に表示される（Worker の画面ではない）ので、Claude Code に伝える。
 
 ### Step 6. Neon にテーブルを作る
 
@@ -267,7 +269,7 @@ ALTER TABLE media ENABLE ROW LEVEL SECURITY;
 | 項目 | 推奨の初期値 | 根拠・備考 |
 | ---- | ---- | ---- |
 | 画像の種類 | `image/jpeg`, `image/png`, `image/webp` | 主要ブラウザで表示できる。HEIC は多くのブラウザで表示できない（一般知識） |
-| 動画の種類 | `video/mp4`（H.264 + AAC） | 主要ブラウザで再生できる組み合わせ（一般知識）。MOV / HEVC は「7.」参照 |
+| 動画の種類 | `video/mp4` と `video/quicktime`（どちらも中身は H.264 + AAC を推奨） | H.264 + AAC は主要ブラウザで再生できる組み合わせ（一般知識）。iPhone の動画は `.mov`（`video/quicktime`）で届くことがあり、`video/mp4` だけにすると保存できない場合がある。「7.」参照 |
 | 画像の上限 | 10〜20 MB | アプリの用途で決める |
 | 動画の上限 | 200〜500 MB 程度から | 1 回の送信の上限は **5 GiB**（公式）。それ以上はマルチパートが必要になり、仕組みが複雑になる |
 | 署名付き URL の期限 | アップロード 10 分、閲覧 15 分 | 上限は 7 日（公式）。長すぎる期限は避ける |
@@ -279,8 +281,8 @@ ALTER TABLE media ENABLE ROW LEVEL SECURITY;
 
 - **iPhone の動画（MOV / HEVC）** は、iPhone や Mac の Safari では再生できるが、Android や Windows のブラウザでは再生できないことが多い。**画像（HEIC）** も同様
 - 対処の選択肢
-  1. **撮影側の設定で回避**: iPhone の **設定 → カメラ → フォーマット → 互換性優先** にすると、動画は H.264 の MP4 相当、写真は JPEG で保存される。利用者向けの案内文に入れる
-  2. **アプリ側で受け付ける種類を絞る**: MP4 / JPEG / PNG / WebP 以外は「この形式は対応していません」と表示する
+  1. **撮影側の設定で回避**: iPhone の **設定 → カメラ → フォーマット → 互換性優先** にすると、動画は H.264、写真は JPEG で保存される。ただし動画のファイル形式は `.mov` のままのことがある。利用者向けの案内文に入れる
+  2. **アプリ側で受け付ける種類を絞る**: MP4 / MOV / JPEG / PNG / WebP 以外は「この形式は対応していません」と表示する
   3. **サーバー側で変換する**: Cloudflare Stream（動画）や Cloudflare Images（画像）を使う。費用と仕組みが増えるため、要件で求められた場合のみ（「9.」）
 - ブラウザの `accept="video/mp4"` は目安に過ぎず、実際の種類はサーバー側でも検査する
 - 動画の縦横（スマホで縦に撮ったもの）は、多くのブラウザが回転情報を解釈して正しく表示するが、古い環境では横倒しになることがある
