@@ -99,7 +99,7 @@ https://dash.cloudflare.com/sign-up でアカウントを作成する（無料�
 Secret は Worker が存在しないと登録できず、Secret がないままだと初回デプロイが失敗する。そのため **先に Worker だけ作っておく**。
 
 1. 「Accounts」という一覧が出たら、使うアカウントの名前を押す
-2. 左メニューの **Build → Compute → Workers & Pages** を開く（画面の幅が狭いときは左上の三本線を押す）
+2. 左メニューの **Compute** を押し、出てきた中から **Workers & Pages** を選ぶ。**Compute** は、灰色の小さな見出し「Build」のすぐ下にある。「Build」は見出しなので押せない（画面の幅が狭いときは左上の三本線を押すとメニューが出る）
 3. **+ Create application** を押し、開いた一覧から **Start with Hello World!** を選ぶ
 4. **Worker name** に最初から入っている自動の名前を消し、Claude Code から伝えられた **Worker 名**（通常はリポジトリ名）を入力する。後ろの `.<アカウント名>.workers.dev` はそのまま。この名前は後から変えない
 5. **Protect with Cloudflare Access** はオフのまま、**Deploy** を押す。`https://<Worker 名>.<アカウント名>.workers.dev` という URL ができる（この時点では「Hello World」が表示される）
